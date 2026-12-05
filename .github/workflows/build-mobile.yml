@@ -1,0 +1,59 @@
+name: Build VidPro Mobile App
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-android:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Setup Java JDK 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+
+      - name: Verify mobile-app.html exists
+        run: |
+          if [ ! -f "mobile-app.html" ]; then
+            echo "Error: mobile-app.html not found in repository root!"
+            exit 1
+          fi
+
+      - name: Prepare Web Assets & Capacitor
+        run: |
+          mkdir -p www
+          cp mobile-app.html www/index.html
+          npm init -y
+          npm install @capacitor/core @capacitor/cli @capacitor/android
+          npx cap init "VidPro" "com.vidpro.mobile" --web-dir www
+          npx cap add android
+
+      - name: Inject Android Permissions
+        run: |
+          MANIFEST="android/app/src/main/AndroidManifest.xml"
+          sed -i 's/<application/<uses-permission android:name="android.permission.RECORD_AUDIO" \/>\n    <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" \/>\n    <uses-permission android:name="android.permission.WRITE_EXTERNAL_STORAGE" \/>\n    <application android:hardwareAccelerated="true"/g' $MANIFEST
+          npx cap sync android
+
+      - name: Build Debug APK
+        run: |
+          cd android
+          chmod +x gradlew
+          ./gradlew assembleDebug
+
+      - name: Upload Mobile APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidPro-Mobile-Android-APK
+          path: android/app/build/outputs/apk/debug/app-debug.apk
