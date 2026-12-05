@@ -1,0 +1,64 @@
+name: Build VidPro Desktop App
+
+on:
+  push:
+    branches: [ "main" ]
+  workflow_dispatch:
+
+jobs:
+  build-desktop:
+    runs-on: windows-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Verify desktop-app.html exists
+        run: |
+          if (!(Test-Path "desktop-app.html")) {
+            Write-Error "desktop-app.html not found in repository root!"
+            exit 1
+          }
+
+      - name: Initialize Electron Wrapper
+        run: |
+          npm init -y
+          npm install electron electron-builder --save-dev
+          @'
+          const { app, BrowserWindow, session } = require("electron");
+          app.commandLine.appendSwitch("enable-webgl");
+          app.commandLine.appendSwitch("ignore-gpu-blocklist");
+          function createWindow() {
+            const win = new BrowserWindow({
+              width: 1380,
+              height: 860,
+              frame: false,
+              backgroundColor: "#11101b",
+              webPreferences: {
+                nodeIntegration: true,
+                contextIsolation: false,
+                webSecurity: false
+              }
+            });
+            session.defaultSession.setPermissionRequestHandler((webContents, permission, callback) => {
+              callback(true);
+            });
+            win.loadFile("desktop-app.html");
+          }
+          app.whenReady().then(createWindow);
+          '@ | Out-File -FilePath main.js -Encoding utf8
+          node -e 'const pkg = require("./package.json"); pkg.main = "main.js"; pkg.build = { appId: "com.vidpro.desktop", productName: "VidPro", files: ["main.js", "desktop-app.html"], win: { target: "portable" } }; require("fs").writeFileSync("package.json", JSON.stringify(pkg, null, 2));'
+
+      - name: Build Windows Executable (.exe)
+        run: npx electron-builder --win
+
+      - name: Upload Desktop Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: VidPro-Desktop-Windows
+          path: dist/*.exe
