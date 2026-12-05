@@ -1,1 +1,355 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>VidPro - Edit Easy Mobile Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        bgMain: '#13121d',
+                        bgPanel: '#1b1a29',
+                        bgCard: '#252436',
+                        accentPurple: '#7c5dfa',
+                        accentPink: '#d966ff',
+                        textMuted: '#8e8ea0',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #13121d;
+            color: #ffffff;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+            overscroll-behavior: none;
+        }
+        .no-scrollbar::-webkit-scrollbar { display: none; }
+        .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+        input[type=range] { -webkit-appearance: none; background: transparent; }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none; height: 18px; width: 18px; border-radius: 50%;
+            background: #ffffff; margin-top: -7px; box-shadow: 0 0 8px rgba(124, 93, 250, 0.9);
+        }
+        input[type=range]::-webkit-slider-runnable-track { width: 100%; height: 4px; border-radius: 4px; }
+    </style>
+</head>
+<body class="h-screen flex flex-col justify-between overflow-hidden max-w-md mx-auto border-x border-white/5 shadow-2xl">
 
+    <!-- الشريط العلوي للهاتف -->
+    <header class="h-14 bg-bgPanel px-3.5 flex items-center justify-between border-b border-white/5 shrink-0">
+        <div class="flex items-center gap-2">
+            <button onclick="document.getElementById('mobPluginInput').click()" class="p-2 rounded-xl bg-bgCard text-accentPink active:scale-95 transition" title="إضافة حزمة">
+                <i class="ph-bold ph-puzzle-piece text-lg"></i>
+            </button>
+            <input type="file" id="mobPluginInput" accept=".json,.vidpro" class="hidden" onchange="importMobPlugin(event)">
+            <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-xl bg-gradient-to-tr from-accentPurple to-accentPink flex items-center justify-center shadow-md">
+                    <i class="ph-fill ph-play text-white text-sm ml-0.5"></i>
+                </div>
+                <div>
+                    <h1 class="text-sm font-extrabold leading-none">VidPro</h1>
+                    <span class="text-[10px] text-textMuted">Pro Mobile</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="flex items-center gap-2">
+            <span id="mobZoomBadge" class="bg-bgCard text-[10px] font-bold px-2 py-1.5 rounded-lg text-purple-300">100%</span>
+            <button onclick="exportMobileVideo()" class="flex items-center gap-1 px-3.5 py-2 rounded-xl bg-gradient-to-l from-accentPurple to-[#6848f5] text-white text-xs font-bold shadow-lg active:scale-95 transition">
+                <i class="ph-bold ph-export text-sm"></i>
+                <span>تصدير</span>
+            </button>
+        </div>
+    </header>
+
+    <!-- شاشة المعاينة -->
+    <section class="relative w-full h-[33vh] bg-black flex items-center justify-center shrink-0 overflow-hidden">
+        <img id="mobilePreviewImg" src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=800&q=80" 
+             alt="معاينة" class="w-full h-full object-cover transition-all duration-150 origin-center">
+        <video id="mobilePreviewVid" class="w-full h-full object-cover hidden transition-all duration-150 origin-center" loop playsinline></video>
+        <audio id="mobAudioPlayer" class="hidden"></audio>
+
+        <div id="mobTextOverlay" class="hidden absolute bottom-12 left-1/2 -translate-x-1/2 bg-black/55 px-3 py-1 rounded-lg text-white font-bold text-sm border border-white/20">
+            قمة السحاب
+        </div>
+        <div id="mobStickersOverlay" class="absolute inset-0 pointer-events-none"></div>
+
+        <button onclick="toggleMobilePlay()" class="z-10 w-14 h-14 rounded-full bg-black/50 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white active:scale-90 transition">
+            <i id="mobPlayIcon" class="ph-fill ph-play text-2xl ml-0.5"></i>
+        </button>
+
+        <div class="z-10 absolute bottom-2 inset-x-3 flex items-center justify-between text-[11px] font-mono bg-black/50 backdrop-blur-md px-3 py-1 rounded-full">
+            <span id="mobTimeText">00:00 / 00:30</span>
+            <div class="flex items-center gap-3">
+                <button onclick="rotateMobVideo()"><i class="ph ph-arrow-clockwise text-sm"></i></button>
+                <button onclick="showMobileToast('تم تقسيم المقطع')"><i class="ph ph-scissors text-sm"></i></button>
+            </div>
+        </div>
+    </section>
+
+    <!-- الخط الزمني للهاتف -->
+    <section class="bg-bgPanel px-3 py-2 border-y border-white/5 flex flex-col gap-1.5 shrink-0 relative">
+        <div class="flex justify-between text-[10px] font-mono text-textMuted px-8" dir="ltr">
+            <span>00:00</span><span>00:10</span><span>00:20</span><span>00:30</span>
+        </div>
+        <div class="absolute top-5 bottom-2 left-1/2 w-0.5 bg-white z-20 pointer-events-none"></div>
+
+        <div class="flex items-center gap-2 overflow-x-auto no-scrollbar py-0.5">
+            <div class="w-7 h-10 rounded-lg bg-bgCard flex items-center justify-center text-gray-300 shrink-0">
+                <i class="ph-fill ph-video-camera text-sm"></i>
+            </div>
+            <div class="min-w-[320px] h-10 rounded-xl border-2 border-accentPurple overflow-hidden grid grid-cols-5">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=150&q=60" class="w-full h-full object-cover">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=150&q=60" class="w-full h-full object-cover">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=150&q=60" class="w-full h-full object-cover">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=150&q=60" class="w-full h-full object-cover">
+                <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=150&q=60" class="w-full h-full object-cover">
+            </div>
+            <button onclick="document.getElementById('mobFileInput').click()" class="w-9 h-10 rounded-xl bg-bgCard text-white flex items-center justify-center shrink-0">
+                <i class="ph-bold ph-plus"></i>
+            </button>
+            <input type="file" id="mobFileInput" accept="video/*" class="hidden" onchange="loadMobileVideo(event)">
+        </div>
+
+        <div class="flex items-center gap-2">
+            <div class="w-7 h-8 rounded-lg bg-bgCard flex items-center justify-center text-gray-300 shrink-0">
+                <i class="ph-fill ph-music-notes text-sm"></i>
+            </div>
+            <div class="flex-1 h-8 rounded-xl bg-[#13332b] border border-emerald-500/30 px-2 flex items-center overflow-hidden">
+                <svg class="w-full h-5 text-emerald-400" viewBox="0 0 300 40" preserveAspectRatio="none">
+                    <path fill="currentColor" d="M0,20 L5,10 L10,30 L15,6 L20,34 L25,14 L30,26 L35,5 L40,35 L45,12 L50,28 L55,8 L60,32 L65,15 L70,25 L75,4 L80,36 L85,11 L90,29 L95,7 L100,33 L105,16 L110,24 L115,9 L120,31 L125,13 L130,27 L135,5 L140,35 L145,14 L150,26 L155,8 L160,32 L165,12 L170,28 L175,6 L180,34 L185,15 L190,25 L195,10 L200,30 L205,7 L210,33 L215,14 L220,26 L225,5 L230,35 L235,12 L240,28 L245,9 L250,31 L255,15 L260,25 L265,8 L270,32 L275,14 L280,26 L285,10 L290,30 L295,15 L300,20 Z" />
+                </svg>
+            </div>
+        </div>
+    </section>
+
+    <!-- لوحة الأدوات السفلية للهاتف -->
+    <section class="flex-1 bg-bgMain p-3 flex flex-col justify-between overflow-hidden">
+        
+        <!-- 1. 30 مؤثر بصري -->
+        <div id="mobEffectsView" class="mob-panel flex flex-col justify-between h-full overflow-hidden">
+            <div id="mobEffectsGrid" class="grid grid-cols-4 gap-2 overflow-y-auto no-scrollbar pb-2"></div>
+            <div class="bg-bgPanel px-3 py-2 rounded-xl border border-white/5 flex items-center gap-3 shrink-0">
+                <span class="text-[11px] font-bold text-gray-300">قوة التأثير</span>
+                <input type="range" min="0" max="100" value="70" oninput="updateMobSlider(this)" class="w-full" style="background: linear-gradient(to left, #7c5dfa 70%, #2f2e42 70%);">
+                <span id="mobSliderVal" class="text-xs font-bold w-8">70%</span>
+            </div>
+        </div>
+
+        <!-- 2. 45 ايفكت لوني -->
+        <div id="mobFiltersView" class="mob-panel hidden flex-col h-full overflow-y-auto no-scrollbar">
+            <div id="mobFiltersGrid" class="grid grid-cols-3 gap-2"></div>
+        </div>
+
+        <!-- 3. 30 ملصق هندسي -->
+        <div id="mobStickersView" class="mob-panel hidden flex-col h-full overflow-y-auto no-scrollbar">
+            <div id="mobStickersGrid" class="grid grid-cols-5 gap-2"></div>
+        </div>
+
+        <!-- 4. الزوم المتقدم -->
+        <div id="mobZoomView" class="mob-panel hidden flex-col gap-2.5 justify-center h-full">
+            <div class="bg-bgPanel p-3 rounded-xl">
+                <div class="flex justify-between text-xs mb-1"><span>نسبة التكبير (Zoom)</span><span id="mobZoomVal">100%</span></div>
+                <input type="range" id="mobZoomRange" min="100" max="300" value="100" oninput="updateMobZoom()" class="w-full">
+            </div>
+            <div class="grid grid-cols-2 gap-2">
+                <div class="bg-bgPanel p-2.5 rounded-xl"><span class="text-[11px]">أفقي X</span><input type="range" id="mobPanX" min="-120" max="120" value="0" oninput="updateMobZoom()" class="w-full"></div>
+                <div class="bg-bgPanel p-2.5 rounded-xl"><span class="text-[11px]">عمودي Y</span><input type="range" id="mobPanY" min="-120" max="120" value="0" oninput="updateMobZoom()" class="w-full"></div>
+            </div>
+        </div>
+
+        <!-- 5. الصوت + إزالة الضوضاء + 30 مؤثر صوتي -->
+        <div id="mobAudioView" class="mob-panel hidden flex-col gap-2 h-full overflow-y-auto no-scrollbar">
+            <div class="flex gap-2">
+                <button onclick="toggleMobNoise()" id="mobNoiseBtn" class="flex-1 py-2.5 rounded-xl bg-bgPanel border border-white/10 text-xs font-bold">إزالة الضوضاء: إيقاف</button>
+                <button onclick="document.getElementById('mobAudioInput').click()" class="flex-1 py-2.5 rounded-xl bg-accentPurple text-white text-xs font-bold">استيراد موسيقى</button>
+                <input type="file" id="mobAudioInput" accept="audio/*" class="hidden" onchange="loadMobAudio(event)">
+            </div>
+            <div id="mobSfxGrid" class="grid grid-cols-4 gap-1.5"></div>
+        </div>
+
+        <!-- شريط التنقل السفلي -->
+        <nav class="flex items-center justify-between gap-1 pt-2 border-t border-white/5 overflow-x-auto no-scrollbar shrink-0">
+            <button onclick="switchMobPanel('mobEffectsView')" class="flex flex-col items-center min-w-[56px] py-1.5 rounded-xl bg-accentPurple/20 border border-accentPurple text-white">
+                <i class="ph-fill ph-star text-base text-accentPink"></i><span class="text-[10px] font-bold">مؤثرات (30)</span>
+            </button>
+            <button onclick="switchMobPanel('mobFiltersView')" class="flex flex-col items-center min-w-[56px] py-1.5 rounded-xl bg-bgPanel text-gray-300">
+                <i class="ph ph-circles-three text-base"></i><span class="text-[10px] font-bold">ايفكت (45)</span>
+            </button>
+            <button onclick="switchMobPanel('mobStickersView')" class="flex flex-col items-center min-w-[56px] py-1.5 rounded-xl bg-bgPanel text-gray-300">
+                <i class="ph-fill ph-smiley text-base"></i><span class="text-[10px] font-bold">ملصقات (30)</span>
+            </button>
+            <button onclick="switchMobPanel('mobZoomView')" class="flex flex-col items-center min-w-[56px] py-1.5 rounded-xl bg-bgPanel text-gray-300">
+                <i class="ph-bold ph-magnifying-glass-plus text-base"></i><span class="text-[10px] font-bold">الزوم</span>
+            </button>
+            <button onclick="switchMobPanel('mobAudioView')" class="flex flex-col items-center min-w-[56px] py-1.5 rounded-xl bg-bgPanel text-gray-300">
+                <i class="ph-fill ph-waveform text-base"></i><span class="text-[10px] font-bold">الصوت (30)</span>
+            </button>
+        </nav>
+    </section>
+
+    <div id="mobToast" class="fixed top-16 left-1/2 -translate-x-1/2 bg-bgCard border border-accentPurple text-white px-4 py-2 rounded-full text-xs font-bold shadow-xl opacity-0 pointer-events-none transition-all z-50">
+        تم التنفيذ
+    </div>
+
+    <script>
+        const MOB_EFFECTS = [
+            { name: 'بريق', css: 'contrast(1.25) saturate(1.45)' }, { name: 'ضبابية', css: 'blur(3px)' },
+            { name: 'توهج', css: 'sepia(0.35) saturate(1.7) brightness(1.15)' }, { name: 'أبيض وأسود', css: 'grayscale(100%) contrast(1.25)' },
+            { name: 'نيون', css: 'hue-rotate(260deg) saturate(2)' }, { name: 'تشويش', css: 'hue-rotate(90deg) contrast(1.8)' },
+            { name: 'حلم', css: 'blur(1.5px) brightness(1.2)' }, { name: 'أشعة سينية', css: 'invert(100%)' },
+            { name: 'فيلم قديم', css: 'sepia(80%)' }, { name: 'فلاش', css: 'brightness(1.5)' },
+            { name: 'ظلال', css: 'brightness(0.7) contrast(1.5)' }, { name: 'حراري', css: 'invert(80%) hue-rotate(180deg)' },
+            { name: 'منشور', css: 'hue-rotate(45deg) saturate(1.8)' }, { name: 'نوار', css: 'grayscale(100%) contrast(1.7)' },
+            { name: 'غروب', css: 'sepia(0.5) hue-rotate(-20deg)' }, { name: 'صقيع', css: 'hue-rotate(160deg)' },
+            { name: 'انفجار لوني', css: 'saturate(2.5)' }, { name: 'ناعم', css: 'blur(1px)' },
+            { name: 'دافئ', css: 'sepia(0.3) saturate(1.4)' }, { name: 'رؤية ليلية', css: 'hue-rotate(95deg) saturate(2.5)' },
+            { name: 'نبض سايبر', css: 'hue-rotate(300deg) contrast(1.35)' }, { name: 'غبار ذهبي', css: 'sepia(0.65) brightness(1.2)' },
+            { name: 'أعماق المحيط', css: 'hue-rotate(195deg) saturate(1.6)' }, { name: 'إنذار أحمر', css: 'sepia(1) hue-rotate(-50deg) saturate(2.5)' },
+            { name: 'ضباب فضي', css: 'grayscale(75%) blur(1.5px)' }, { name: 'طيف لوني', css: 'hue-rotate(140deg) saturate(2.8)' },
+            { name: 'تمويه كامل', css: 'blur(8px)' }, { name: 'وضوح HDR', css: 'contrast(1.5) saturate(1.6)' },
+            { name: 'ريترو', css: 'sepia(0.45) contrast(1.2)' }, { name: 'أصلي', css: 'none' }
+        ];
+
+        const MOB_SFX = [
+            'كسر زجاج', 'تصفيق', 'انفجار', 'جرس', 'مرور سريع', 'ليزر', 'عملة', 'خطأ', 'نجاح', 'نقرة',
+            'فقاعة', 'سيف', 'رعد', 'إنذار', 'كاميرا', 'طبول', 'سحر', 'طاقة', 'قطرة', 'تشويش',
+            'صفارة حكم', 'نبض قلب', 'طلق ناري', 'رادار', 'محرك', 'فوز', 'كرتون', 'عاصفة', 'جرس مدرسة', 'آلة كاتبة'
+        ];
+        const MOB_STICKERS = [
+            '➡️', '⬅️', '⬆️', '⬇️', '↗️', '🟥', '🟨', '⭕', '🔵', '✅',
+            '❌', '⭐', '❤️', '⚡', '🎯', '💬', '⚠️', '👑', '🔔', '🔴',
+            '↔️', '🔲', '❓', '❗', '👍', '🎬', '✨', '🚫', '🖱️', '🔥'
+        ];
+
+        let mobPlaying = false, mobTimer = null, mobSec = 0, mobRotation = 0, mobZoom = 1, mobX = 0, mobY = 0, mobFilter = 'none', mobNoise = false, mAudioCtx = null;
+
+        function initMobGrids() {
+            document.getElementById('mobEffectsGrid').innerHTML = MOB_EFFECTS.map(e => `
+                <button onclick="applyMobFilter('${e.css}', '${e.name}')" class="bg-bgPanel border border-white/10 rounded-xl p-2 text-[11px] font-bold text-center truncate">${e.name}</button>
+            `).join('');
+
+            document.getElementById('mobFiltersGrid').innerHTML = Array.from({length: 45}, (_, i) => `
+                <button onclick="applyMobFilter('hue-rotate(${i*8}deg) saturate(1.35) contrast(1.1)', 'ايفكت ${i+1}')" class="bg-bgPanel border border-white/10 rounded-xl p-2 text-[11px] font-bold">ايفكت #${i+1}</button>
+            `).join('');
+
+            document.getElementById('mobStickersGrid').innerHTML = MOB_STICKERS.map(s => `
+                <button onclick="addMobSticker('${s}')" class="bg-bgPanel rounded-xl py-2.5 text-xl">${s}</button>
+            `).join('');
+
+            document.getElementById('mobSfxGrid').innerHTML = MOB_SFX.map(name => `
+                <button onclick="playMobSfx('${name}')" class="bg-bgPanel border border-white/10 rounded-lg py-2 px-1 text-[10px] font-bold truncate">${name}</button>
+            `).join('');
+        }
+
+        function showMobileToast(text) {
+            const t = document.getElementById('mobToast');
+            t.innerText = text; t.classList.remove('opacity-0');
+            setTimeout(() => t.classList.add('opacity-0'), 2000);
+        }
+
+        function switchMobPanel(id) {
+            document.querySelectorAll('.mob-panel').forEach(p => { p.classList.add('hidden'); p.classList.remove('flex'); });
+            const el = document.getElementById(id);
+            el.classList.remove('hidden'); el.classList.add('flex');
+        }
+
+        function renderMobTransform() {
+            const img = document.getElementById('mobilePreviewImg');
+            const vid = document.getElementById('mobilePreviewVid');
+            const tr = `translate(${mobX}px, ${mobY}px) scale(${mobZoom}) rotate(${mobRotation}deg)`;
+            img.style.filter = mobFilter; vid.style.filter = mobFilter;
+            img.style.transform = tr; vid.style.transform = tr;
+        }
+
+        function applyMobFilter(css, name) { mobFilter = css; renderMobTransform(); showMobileToast('تم تفعيل: ' + name); }
+        function updateMobSlider(el) { document.getElementById('mobSliderVal').innerText = el.value + '%'; }
+        function updateMobZoom() {
+            const z = document.getElementById('mobZoomRange').value;
+            mobZoom = z / 100;
+            mobX = Number(document.getElementById('mobPanX').value);
+            mobY = Number(document.getElementById('mobPanY').value);
+            document.getElementById('mobZoomVal').innerText = z + '%';
+            document.getElementById('mobZoomBadge').innerText = z + '%';
+            renderMobTransform();
+        }
+        function rotateMobVideo() { mobRotation = (mobRotation + 90) % 360; renderMobTransform(); }
+        function addMobSticker(s) {
+            const d = document.createElement('div');
+            d.className = 'absolute top-1/3 left-1/2 -translate-x-1/2 text-4xl';
+            d.innerText = s;
+            document.getElementById('mobStickersOverlay').appendChild(d);
+            showMobileToast('تمت إضافة الملصق');
+        }
+        function toggleMobNoise() {
+            mobNoise = !mobNoise;
+            document.getElementById('mobNoiseBtn').innerText = 'إزالة الضوضاء: ' + (mobNoise ? 'مُفعّل ✓' : 'إيقاف');
+            showMobileToast(mobNoise ? 'تم تفعيل تنقية الصوت' : 'تم إيقاف التنقية');
+        }
+        function playMobSfx(name) {
+            if (!mAudioCtx) mAudioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const osc = mAudioCtx.createOscillator();
+            osc.frequency.setValueAtTime(600, mAudioCtx.currentTime);
+            osc.connect(mAudioCtx.destination);
+            osc.start(); osc.stop(mAudioCtx.currentTime + 0.15);
+            showMobileToast('تم تشغيل مؤثر: ' + name);
+        }
+        function toggleMobilePlay() {
+            mobPlaying = !mobPlaying;
+            const icon = document.getElementById('mobPlayIcon');
+            if (mobPlaying) {
+                icon.classList.replace('ph-play', 'ph-pause');
+                mobTimer = setInterval(() => {
+                    mobSec = (mobSec + 1) % 31;
+                    document.getElementById('mobTimeText').innerText = `00:${mobSec.toString().padStart(2, '0')} / 00:30`;
+                }, 1000);
+            } else {
+                icon.classList.replace('ph-pause', 'ph-play');
+                clearInterval(mobTimer);
+            }
+        }
+        function loadMobileVideo(e) {
+            const f = e.target.files[0];
+            if (f) {
+                const vid = document.getElementById('mobilePreviewVid');
+                vid.src = URL.createObjectURL(f);
+                document.getElementById('mobilePreviewImg').classList.add('hidden');
+                vid.classList.remove('hidden');
+            }
+        }
+        function loadMobAudio(e) {
+            const f = e.target.files[0];
+            if (f) { document.getElementById('mobAudioPlayer').src = URL.createObjectURL(f); showMobileToast('تمت إضافة الموسيقى'); }
+        }
+        function importMobPlugin(e) {
+            const f = e.target.files[0];
+            if (f) showMobileToast('تم استيراد حزمة الإضافات بنجاح!');
+        }
+        function exportMobileVideo() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 720; canvas.height = 1280;
+            const ctx = canvas.getContext('2d');
+            const src = document.getElementById('mobilePreviewImg');
+            ctx.filter = src.style.filter || 'none';
+            ctx.drawImage(src, 0, 0, canvas.width, canvas.height);
+            canvas.toBlob(b => {
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(b);
+                a.download = 'VidPro_Mobile_Export.png';
+                a.click();
+                showMobileToast('تم تصدير وحفظ المشروع!');
+            });
+        }
+        initMobGrids();
+    </script>
+</body>
+</html>
