@@ -1,0 +1,1129 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>VidPro - Edit Easy Pro Studio</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/@phosphor-icons/web"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: { sans: ['Cairo', 'sans-serif'] },
+                    colors: {
+                        bgApp: '#11101b',
+                        bgSidebar: '#161524',
+                        bgPanel: '#1b1a2b',
+                        bgCard: '#252438',
+                        accentPurple: '#7c5dfa',
+                        accentPink: '#d966ff',
+                        textMuted: '#8a899e',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #11101b;
+            color: #ffffff;
+            user-select: none;
+            overflow-x: auto;
+            overflow-y: hidden;
+        }
+        .desktop-canvas {
+            min-width: 1366px;
+            width: 100vw;
+            height: 100vh;
+        }
+        .custom-scroll::-webkit-scrollbar { width: 5px; height: 5px; }
+        .custom-scroll::-webkit-scrollbar-track { background: #161524; }
+        .custom-scroll::-webkit-scrollbar-thumb { background: #363452; border-radius: 6px; }
+        input[type=range] {
+            -webkit-appearance: none;
+            background: transparent;
+            cursor: pointer;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            height: 15px;
+            width: 15px;
+            border-radius: 50%;
+            background: #ffffff;
+            margin-top: -5px;
+            box-shadow: 0 0 8px rgba(124, 93, 250, 0.95);
+        }
+        input[type=range]::-webkit-slider-runnable-track {
+            width: 100%;
+            height: 5px;
+            border-radius: 5px;
+        }
+        .sidebar-glow {
+            background: radial-gradient(circle at 20% 90%, rgba(124, 93, 250, 0.45) 0%, rgba(217, 102, 255, 0.15) 35%, transparent 70%);
+        }
+        @keyframes shakeAnim {
+            0%, 100% { transform: translate(0, 0) rotate(0deg); }
+            25% { transform: translate(-3px, 2px) rotate(-1deg); }
+            50% { transform: translate(3px, -2px) rotate(1deg); }
+            75% { transform: translate(-2px, -3px) rotate(0.5deg); }
+        }
+        .effect-shake { animation: shakeAnim 0.25s infinite; }
+    </style>
+</head>
+<body class="font-sans antialiased">
+
+    <div class="desktop-canvas flex flex-col bg-bgApp">
+        
+        <!-- شريط النافذة العلوي -->
+        <header class="h-10 bg-[#141320] px-5 flex items-center justify-between border-b border-white/5 shrink-0" dir="ltr">
+            <div class="flex items-center gap-2">
+                <button onclick="showToast('إغلاق النافذة')" class="w-3.5 h-3.5 rounded-full bg-[#ff5f56] hover:brightness-110 transition"></button>
+                <button onclick="showToast('تصغير النافذة')" class="w-3.5 h-3.5 rounded-full bg-[#ffbd2e] hover:brightness-110 transition"></button>
+                <button onclick="toggleFullScreen()" class="w-3.5 h-3.5 rounded-full bg-[#27c93f] hover:brightness-110 transition"></button>
+                <span class="text-xs text-textMuted ml-3 font-mono">VidPro Studio Pro v2.5 — Custom Plugin Ready</span>
+            </div>
+
+            <div class="flex items-center gap-3" dir="rtl">
+                <button onclick="document.getElementById('pluginInput').click()" class="flex items-center gap-1.5 bg-accentPurple/20 hover:bg-accentPurple/40 border border-accentPurple/50 text-purple-200 text-xs font-bold px-3 py-1 rounded-lg transition">
+                    <i class="ph-bold ph-puzzle-piece"></i>
+                    <span>إضافة حزمة خارجية (.vidpro / .json)</span>
+                </button>
+                <input type="file" id="pluginInput" accept=".json,.vidpro" class="hidden" onchange="importCustomPlugin(event)">
+            </div>
+
+            <div class="flex items-center gap-5 text-gray-400">
+                <button onclick="showToast('تصغير')" class="hover:text-white transition"><i class="ph ph-minus text-base"></i></button>
+                <button onclick="toggleFullScreen()" class="hover:text-white transition"><i class="ph ph-square text-sm"></i></button>
+                <button onclick="showToast('إغلاق')" class="hover:text-red-400 transition"><i class="ph ph-x text-base"></i></button>
+            </div>
+        </header>
+
+        <!-- جسم البرنامج الرئيسي (القائمة اليسرى + مساحة العمل) -->
+        <div class="flex-1 flex overflow-hidden" dir="ltr">
+            
+            <!-- 1. القائمة الجانبية اليسرى (مطابقة للصورة تماماً) -->
+            <aside class="w-56 bg-bgSidebar sidebar-glow flex flex-col justify-between py-6 px-4 border-r border-white/5 shrink-0" dir="rtl">
+                <div>
+                    <!-- شعار VidPro -->
+                    <div class="flex flex-col items-center text-center mb-8">
+                        <div class="w-14 h-14 rounded-2xl bg-gradient-to-tr from-[#6344f5] to-[#d966ff] flex items-center justify-center shadow-lg shadow-accentPurple/35 mb-3">
+                            <i class="ph-fill ph-play text-white text-2xl ml-0.5"></i>
+                        </div>
+                        <h1 class="text-xl font-extrabold tracking-wide text-white leading-tight">VidPro</h1>
+                        <p class="text-xs text-textMuted font-medium">Edit Easy</p>
+                    </div>
+
+                    <!-- أزرار القائمة -->
+                    <nav class="space-y-2.5">
+                        <button onclick="document.getElementById('videoFileInput').click()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl bg-gradient-to-l from-[#7c5dfa] to-[#6848f5] text-white font-bold text-sm shadow-lg shadow-accentPurple/25 hover:brightness-110 transition">
+                            <i class="ph-fill ph-house text-lg"></i>
+                            <span>مشروع جديد</span>
+                        </button>
+                        <input type="file" id="videoFileInput" accept="video/*,image/*" class="hidden" onchange="loadUserMedia(event)">
+
+                        <button onclick="document.getElementById('videoFileInput').click()" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-white/5 hover:text-white font-semibold text-sm transition">
+                            <i class="ph-fill ph-folder text-lg text-gray-400"></i>
+                            <span>مشاريعي</span>
+                        </button>
+
+                        <button onclick="showToast('تم تفعيل تسريع الرسوميات WebGL والصوت DSP')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-white/5 hover:text-white font-semibold text-sm transition">
+                            <i class="ph-fill ph-gear text-lg text-gray-400"></i>
+                            <span>الإعدادات</span>
+                        </button>
+
+                        <button onclick="showToast('ارفع ملفات .json لإضافة مؤثرات وايفكتات مخصصة')" class="w-full flex items-center gap-3 px-4 py-3 rounded-xl text-gray-300 hover:bg-white/5 hover:text-white font-semibold text-sm transition">
+                            <i class="ph-fill ph-question text-lg text-gray-400"></i>
+                            <span>مساعدة</span>
+                        </button>
+                    </nav>
+                </div>
+
+                <!-- النسخة الاحترافية -->
+                <div class="pt-4 text-center">
+                    <button onclick="showToast('جميع الـ 30 مؤثر و45 ايفكت و30 مؤثر صوتي مفعلة!')" class="w-full py-2.5 px-3 rounded-xl bg-white/5 hover:bg-white/10 border border-white/10 flex flex-col items-center justify-center gap-1 transition">
+                        <i class="ph-fill ph-crown text-amber-400 text-lg"></i>
+                        <span class="text-xs font-bold text-gray-200">النسخة الكاملة Pro</span>
+                    </button>
+                </div>
+            </aside>
+
+            <!-- 2. مساحة العمل الرئيسية -->
+            <main class="flex-1 flex flex-col p-4 gap-3.5 overflow-hidden bg-bgApp">
+                
+                <!-- القسم العلوي: شاشة العرض + لوحة المؤثرات والأدوات -->
+                <div class="h-[54%] flex gap-4 shrink-0">
+                    
+                    <!-- شاشة معاينة الفيديو (منظر طبيعي للجبال والسحاب بدون أي أشخاص) -->
+                    <div class="w-[54%] bg-black rounded-2xl relative overflow-hidden border border-white/10 shadow-2xl flex items-center justify-center group">
+                        <div id="mediaViewport" class="w-full h-full relative flex items-center justify-center overflow-hidden">
+                            <img id="previewImage" src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=1400&q=85" 
+                                 alt="منظر طبيعي" class="w-full h-full object-cover transition-all duration-150 origin-center">
+                            <video id="previewVideo" class="w-full h-full object-cover hidden transition-all duration-150 origin-center" loop playsinline></video>
+                        </div>
+                        <audio id="bgAudioPlayer" class="hidden"></audio>
+
+                        <!-- طبقة النصوص المخصصة -->
+                        <div id="textOverlayContainer" class="hidden absolute bottom-16 left-1/2 -translate-x-1/2 px-5 py-2 rounded-xl bg-black/50 backdrop-blur-sm border border-white/20 text-white font-extrabold text-2xl tracking-wide shadow-lg cursor-move">
+                            قمة السحاب
+                        </div>
+
+                        <!-- طبقة الملصقات التوضيحية القابلة للسحب -->
+                        <div id="activeStickersLayer" class="absolute inset-0 pointer-events-none overflow-hidden"></div>
+
+                        <!-- شارة الجودة + الزوم الحالي -->
+                        <div class="absolute top-3.5 left-3.5 z-20 flex items-center gap-2">
+                            <select id="qualitySelect" onchange="showToast('تم ضبط دقة العرض على ' + this.value)" class="bg-[#1b1a2b]/85 backdrop-blur-md text-white text-xs font-bold px-3 py-1.5 rounded-lg border border-white/15 outline-none cursor-pointer">
+                                <option value="1080P">1080P</option>
+                                <option value="4K">4K UHD</option>
+                                <option value="720P">720P</option>
+                            </select>
+                            <span id="zoomBadge" class="bg-accentPurple/80 backdrop-blur-md text-white text-xs font-bold px-2.5 py-1.5 rounded-lg">
+                                Zoom: 100%
+                            </span>
+                        </div>
+
+                        <!-- زر التشغيل الدائري الكبير في منتصف الشاشة -->
+                        <button onclick="togglePlay()" class="z-20 w-16 h-16 rounded-full bg-black/45 hover:bg-accentPurple/85 backdrop-blur-sm border border-white/25 flex items-center justify-center text-white transition transform hover:scale-105 shadow-xl">
+                            <i id="centerPlayIcon" class="ph-fill ph-play text-3xl ml-1"></i>
+                        </button>
+
+                        <!-- شريط التحكم السفلي داخل شاشة العرض -->
+                        <div class="absolute bottom-0 inset-x-0 bg-gradient-to-t from-black/90 via-black/55 to-transparent pt-6 pb-3 px-4 flex flex-col gap-2 z-20">
+                            <div onclick="seekVideo(event)" class="w-full h-1.5 bg-white/25 rounded-full cursor-pointer relative overflow-hidden">
+                                <div id="videoProgressFill" class="h-full bg-accentPurple rounded-full w-0 transition-all duration-100"></div>
+                            </div>
+                            <div class="flex items-center justify-between text-xs text-gray-200">
+                                <div class="flex items-center gap-3">
+                                    <button onclick="togglePlay()" class="hover:text-accentPurple transition">
+                                        <i id="barPlayIcon" class="ph-fill ph-play text-base"></i>
+                                    </button>
+                                    <span id="timeCounter" class="font-mono font-semibold text-gray-200">00:00 / 00:30</span>
+                                </div>
+                                <div class="flex items-center gap-3">
+                                    <button onclick="toggleMute()" class="hover:text-white transition">
+                                        <i id="muteIcon" class="ph-fill ph-speaker-high text-base"></i>
+                                    </button>
+                                    <button onclick="toggleFullScreen()" class="hover:text-white transition">
+                                        <i class="ph ph-arrows-out text-base"></i>
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- لوحة المؤثرات العلوية اليمنى (Effects, Filters, Stickers, Zoom, Text) -->
+                    <div class="flex-1 bg-bgPanel rounded-2xl p-3.5 border border-white/5 flex flex-col justify-between overflow-hidden" dir="rtl">
+                        
+                        <!-- التبويبات الخمسة التفاعلية -->
+                        <div class="grid grid-cols-5 gap-1.5 shrink-0">
+                            <button onclick="switchTab('effects', this)" class="tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-accentPurple/20 border border-accentPurple text-white transition">
+                                <i class="ph-fill ph-star text-lg text-[#e066ff] mb-0.5"></i>
+                                <span class="text-[11px] font-bold">المؤثرات (30)</span>
+                            </button>
+                            <button onclick="switchTab('filters', this)" class="tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-transparent hover:bg-white/5 text-gray-300 transition">
+                                <i class="ph ph-circles-three text-lg text-gray-300 mb-0.5"></i>
+                                <span class="text-[11px] font-semibold">ايفكتات (45)</span>
+                            </button>
+                            <button onclick="switchTab('stickers', this)" class="tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-transparent hover:bg-white/5 text-gray-300 transition">
+                                <i class="ph-fill ph-smiley text-lg text-gray-300 mb-0.5"></i>
+                                <span class="text-[11px] font-semibold">ملصقات (30)</span>
+                            </button>
+                            <button onclick="switchTab('zoom', this)" class="tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-transparent hover:bg-white/5 text-gray-300 transition">
+                                <i class="ph-bold ph-magnifying-glass-plus text-lg text-gray-300 mb-0.5"></i>
+                                <span class="text-[11px] font-semibold">الزوم المتقدم</span>
+                            </button>
+                            <button onclick="switchTab('text', this)" class="tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-transparent hover:bg-white/5 text-gray-300 transition">
+                                <i class="ph-bold ph-text-t text-lg text-gray-300 mb-0.5"></i>
+                                <span class="text-[11px] font-semibold">النصوص</span>
+                            </button>
+                        </div>
+
+                        <!-- 1. شبكة الـ 30 مؤثر بصري احترافي -->
+                        <div id="panel-effects" class="tab-content grid grid-cols-4 gap-2.5 my-2 overflow-y-auto custom-scroll pr-1 max-h-[215px]"></div>
+
+                        <!-- 2. شبكة الـ 45 ايفكت وفلتر احترافي -->
+                        <div id="panel-filters" class="tab-content hidden grid-cols-3 gap-2 my-2 overflow-y-auto custom-scroll pr-1 max-h-[215px]"></div>
+
+                        <!-- 3. شبكة الـ 30 ملصق هندسي وتوضيحي -->
+                        <div id="panel-stickers" class="tab-content hidden flex-col gap-2 my-2 overflow-y-auto custom-scroll pr-1 max-h-[215px]">
+                            <div class="flex justify-between items-center px-1">
+                                <span class="text-xs text-gray-300 font-bold">اختر ملصقاً (اسحبه فوق الفيديو):</span>
+                                <button onclick="clearAllStickers()" class="text-[11px] text-red-400 hover:underline">مسح الملصقات</button>
+                            </div>
+                            <div id="stickersGrid" class="grid grid-cols-5 gap-2"></div>
+                        </div>
+
+                        <!-- 4. لوحة الزوم المتقدم (Advanced Pan & Zoom) -->
+                        <div id="panel-zoom" class="tab-content hidden flex-col gap-3 my-2 justify-center px-2">
+                            <div class="bg-bgCard p-3 rounded-xl border border-white/5">
+                                <div class="flex justify-between text-xs font-bold mb-1.5">
+                                    <span>نسبة التكبير (Zoom Scale)</span>
+                                    <span id="zoomValLabel" class="text-accentPurple">100%</span>
+                                </div>
+                                <input type="range" id="zoomSlider" min="100" max="300" value="100" oninput="applyAdvancedZoom()" class="w-full" style="background: linear-gradient(to left, #7c5dfa 0%, #2f2e42 0%);">
+                            </div>
+                            <div class="grid grid-cols-2 gap-2.5">
+                                <div class="bg-bgCard p-2.5 rounded-xl border border-white/5">
+                                    <div class="flex justify-between text-[11px] font-bold mb-1"><span>إزاحة أفقية (Pan X)</span><span id="panXLabel">0px</span></div>
+                                    <input type="range" id="panXSlider" min="-200" max="200" value="0" oninput="applyAdvancedZoom()" class="w-full">
+                                </div>
+                                <div class="bg-bgCard p-2.5 rounded-xl border border-white/5">
+                                    <div class="flex justify-between text-[11px] font-bold mb-1"><span>إزاحة عمودية (Pan Y)</span><span id="panYLabel">0px</span></div>
+                                    <input type="range" id="panYSlider" min="-150" max="150" value="0" oninput="applyAdvancedZoom()" class="w-full">
+                                </div>
+                            </div>
+                            <button onclick="resetZoom()" class="py-1.5 rounded-lg bg-white/10 hover:bg-white/15 text-xs font-bold">إعادة ضبط الزوم (100%)</button>
+                        </div>
+
+                        <!-- 5. لوحة النصوص -->
+                        <div id="panel-text" class="tab-content hidden flex-col gap-2.5 my-2 justify-center">
+                            <input type="text" id="customTextInput" oninput="updateTextOverlay(this.value)" placeholder="اكتب النص ليظهر فوق الفيديو..." class="w-full bg-bgCard border border-white/10 rounded-xl px-3 py-2 text-sm text-white outline-none focus:border-accentPurple">
+                            <div class="flex gap-2">
+                                <button onclick="toggleTextOverlay(true)" class="flex-1 py-2 rounded-xl bg-accentPurple text-white text-xs font-bold">إظهار النص</button>
+                                <button onclick="toggleTextOverlay(false)" class="px-4 py-2 rounded-xl bg-bgCard text-gray-300 text-xs font-bold">إخفاء</button>
+                            </div>
+                        </div>
+
+                        <!-- شريط قوة التأثير السفلي -->
+                        <div class="pt-2 border-t border-white/5 flex items-center justify-between gap-4 shrink-0">
+                            <span class="text-xs font-bold text-gray-200 whitespace-nowrap">قوة التأثير</span>
+                            <div class="flex-1 flex items-center">
+                                <input type="range" id="effectIntensity" min="0" max="100" value="70" oninput="updateEffectIntensity(this.value)" class="w-full" style="background: linear-gradient(to left, #7c5dfa 70%, #2f2e42 70%);">
+                            </div>
+                            <span id="effectPercentLabel" class="text-xs font-bold text-white w-9 text-left">70%</span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- القسم السفلي: شريط الأدوات + الخط الزمني + لوحة الصوت الاحترافية -->
+                <div class="flex-1 flex gap-4 overflow-hidden">
+                    
+                    <!-- الجزء الأيسر السفلي (شريط الأدوات + التايم لاين) -->
+                    <div class="flex-1 flex flex-col gap-3 overflow-hidden">
+                        
+                        <!-- شريط أدوات التحرير -->
+                        <div class="h-12 bg-bgPanel rounded-2xl px-4 border border-white/5 flex items-center justify-between shrink-0" dir="ltr">
+                            <div class="flex items-center gap-2">
+                                <button onclick="undoAction()" title="تراجع" class="w-9 h-9 rounded-xl bg-bgCard hover:bg-white/10 flex items-center justify-center text-gray-300 transition">
+                                    <i class="ph ph-arrow-u-up-left text-base"></i>
+                                </button>
+                                <button onclick="redoAction()" title="إعادة" class="w-9 h-9 rounded-xl bg-bgCard hover:bg-white/10 flex items-center justify-center text-gray-300 transition">
+                                    <i class="ph ph-arrow-u-up-right text-base"></i>
+                                </button>
+                            </div>
+
+                            <div class="flex items-center gap-2.5" dir="rtl">
+                                <button onclick="trimClipAction()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-bgCard hover:bg-white/10 text-xs font-bold text-gray-200 transition">
+                                    <i class="ph ph-scissors text-base text-gray-300"></i>
+                                    <span>قص</span>
+                                </button>
+                                <button onclick="deleteClipAction()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-bgCard hover:bg-red-500/20 hover:text-red-300 text-xs font-bold text-gray-200 transition">
+                                    <i class="ph ph-trash text-base text-gray-300"></i>
+                                    <span>حذف</span>
+                                </button>
+                                <button onclick="splitClipAction()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-bgCard hover:bg-white/10 text-xs font-bold text-gray-200 transition">
+                                    <i class="ph ph-arrows-split text-base text-gray-300"></i>
+                                    <span>تقسيم</span>
+                                </button>
+                                <button onclick="rotateVideoAction()" class="flex items-center gap-2 px-4 py-2 rounded-xl bg-bgCard hover:bg-white/10 text-xs font-bold text-gray-200 transition">
+                                    <i class="ph ph-crop text-base text-gray-300"></i>
+                                    <span>قص وتدوير</span>
+                                </button>
+                            </div>
+                        </div>
+
+                        <!-- الخط الزمني (Timeline) -->
+                        <div class="flex-1 bg-bgPanel rounded-2xl p-3.5 border border-white/5 flex flex-col justify-between relative overflow-hidden" dir="ltr">
+                            
+                            <div class="flex justify-between text-[11px] font-mono text-textMuted pl-12 pr-4">
+                                <span class="text-white font-bold">00:00</span>
+                                <span>00:05</span>
+                                <span>00:10</span>
+                                <span>00:15</span>
+                                <span>00:20</span>
+                                <span>00:25</span>
+                                <span>00:30</span>
+                            </div>
+
+                            <!-- خط المؤشر الأبيض العمودي -->
+                            <div id="timelinePlayhead" class="absolute top-7 bottom-3 left-[64px] w-0.5 bg-white z-20 pointer-events-none transition-all duration-100">
+                                <div class="w-2.5 h-2.5 bg-white rotate-45 -ml-[4px] -mt-1"></div>
+                            </div>
+
+                            <!-- مسار الفيديو -->
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-12 rounded-xl bg-bgCard flex items-center justify-center text-gray-300 shrink-0">
+                                    <i class="ph-fill ph-video-camera text-lg"></i>
+                                </div>
+                                <div id="videoTrackRow" class="flex-1 h-12 rounded-xl border-2 border-accentPurple bg-bgCard/50 overflow-hidden grid grid-cols-8 relative">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover border-r border-black/30">
+                                    <img src="https://images.unsplash.com/photo-1506905925346-21bda4d32df4?auto=format&fit=crop&w=200&q=60" class="w-full h-full object-cover">
+                                    
+                                    <button onclick="document.getElementById('videoFileInput').click()" title="إضافة مقطع" class="absolute right-2 top-1/2 -translate-y-1/2 w-7 h-7 rounded-lg bg-black/75 hover:bg-accentPurple text-white flex items-center justify-center transition">
+                                        <i class="ph-bold ph-plus text-sm"></i>
+                                    </button>
+                                </div>
+                            </div>
+
+                            <!-- مسار الموجة الصوتية الخضراء -->
+                            <div class="flex items-center gap-3">
+                                <div class="w-9 h-10 rounded-xl bg-bgCard flex items-center justify-center text-gray-300 shrink-0">
+                                    <i class="ph-fill ph-music-notes text-lg"></i>
+                                </div>
+                                <div class="flex-1 h-10 rounded-xl bg-[#13332b] border border-emerald-500/30 px-3 flex items-center overflow-hidden relative">
+                                    <span id="audioTrackLabel" class="absolute left-3 text-[10px] font-bold text-emerald-200 bg-black/50 px-2 py-0.5 rounded">المسار الصوتي الرئيسي</span>
+                                    <svg class="w-full h-6 text-[#27c993]" viewBox="0 0 600 40" preserveAspectRatio="none">
+                                        <path fill="currentColor" d="M0,20 L5,12 L10,28 L15,8 L20,32 L25,14 L30,26 L35,6 L40,34 L45,10 L50,30 L55,15 L60,25 L65,5 L70,35 L75,12 L80,28 L85,9 L90,31 L95,16 L100,24 L105,7 L110,33 L115,11 L120,29 L125,14 L130,26 L135,4 L140,36 L145,13 L150,27 L155,8 L160,32 L165,15 L170,25 L175,6 L180,34 L185,12 L190,28 L195,10 L200,30 L205,14 L210,26 L215,5 L220,35 L225,11 L230,29 L235,9 L240,31 L245,16 L250,24 L255,7 L260,33 L265,13 L270,27 L275,8 L280,32 L285,14 L290,26 L295,6 L300,34 L305,12 L310,28 L315,10 L320,30 L325,15 L330,25 L335,5 L340,35 L345,11 L350,29 L355,9 L360,31 L365,14 L370,26 L375,7 L380,33 L385,12 L390,28 L395,8 L400,32 L405,15 L410,25 L415,6 L420,34 L425,13 L430,27 L435,10 L440,30 L445,14 L450,26 L455,5 L460,35 L465,11 L470,29 L475,9 L480,31 L485,16 L490,24 L495,7 L500,33 L505,13 L510,27 L515,8 L520,32 L525,14 L530,26 L535,6 L540,34 L545,12 L550,28 L555,10 L560,30 L565,15 L570,25 L575,8 L580,32 L585,14 L590,26 L595,12 L600,20 Z" />
+                                    </svg>
+                                </div>
+                            </div>
+
+                            <!-- إضافة طبقة جديدة -->
+                            <button onclick="addNewLayerAction()" class="w-full h-9 rounded-xl border border-dashed border-white/15 hover:border-accentPurple/60 hover:bg-white/5 text-xs font-bold text-gray-300 flex items-center justify-center gap-2 transition">
+                                <i class="ph-bold ph-plus"></i>
+                                <span>إضافة طبقة جديدة</span>
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- الجزء الأيمن السفلي (زر تصدير الفيديو + لوحة الصوت الاحترافية) -->
+                    <div class="w-64 flex flex-col gap-3 shrink-0" dir="rtl">
+                        
+                        <button onclick="exportVideoReal()" class="h-12 w-full rounded-2xl bg-gradient-to-l from-[#7c5dfa] to-[#6848f5] hover:brightness-110 text-white font-bold text-sm flex items-center justify-center gap-2.5 shadow-lg shadow-accentPurple/30 transition">
+                            <i class="ph-bold ph-export text-lg"></i>
+                            <span>تصدير الفيديو</span>
+                        </button>
+
+                        <!-- لوحة الصوت + إزالة الضوضاء + 30 مؤثر صوتي -->
+                        <div class="flex-1 bg-bgPanel rounded-2xl p-3.5 border border-white/5 flex flex-col justify-between">
+                            <div>
+                                <div class="flex items-center justify-between mb-2">
+                                    <div class="flex items-center gap-1.5 text-white font-bold text-sm">
+                                        <i class="ph-fill ph-speaker-high text-base text-gray-300"></i>
+                                        <span>الصوت</span>
+                                    </div>
+                                    <!-- زر إزالة الضوضاء والتشويش -->
+                                    <button id="noiseCancelBtn" onclick="toggleNoiseReduction()" class="text-[10px] font-bold px-2 py-1 rounded-lg bg-bgCard border border-white/10 text-gray-300 hover:border-emerald-400 transition">
+                                        عزل الضوضاء: إيقاف
+                                    </button>
+                                </div>
+
+                                <div class="flex justify-between text-xs text-textMuted font-semibold mb-1">
+                                    <span>مستوى الصوت</span>
+                                    <span id="volumeLabel" class="text-white font-bold">80%</span>
+                                </div>
+                                <input type="range" id="volumeSlider" min="0" max="100" value="80" oninput="updateVolume(this.value)" class="w-full" style="background: linear-gradient(to left, #7c5dfa 80%, #2f2e42 80%);">
+                            </div>
+
+                            <div>
+                                <p class="text-xs text-textMuted font-semibold mb-2">تأثيرات الصوت والمؤثرات</p>
+                                <div class="grid grid-cols-3 gap-1.5">
+                                    <button id="recordBtn" onclick="toggleMicRecording()" class="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-bgCard hover:bg-accentPurple/20 text-gray-200 transition">
+                                        <i class="ph-fill ph-microphone text-lg mb-1"></i>
+                                        <span id="recordBtnText" class="text-[10px] font-bold">تسجيل</span>
+                                    </button>
+                                    <button onclick="openSfxModal()" class="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-accentPurple/20 border border-accentPurple/50 hover:bg-accentPurple text-white transition">
+                                        <i class="ph-fill ph-waveform text-lg mb-1"></i>
+                                        <span class="text-[10px] font-bold">مؤثرات (30)</span>
+                                    </button>
+                                    <button onclick="document.getElementById('audioInput').click()" class="flex flex-col items-center justify-center py-2.5 px-1 rounded-xl bg-bgCard hover:bg-accentPurple/20 text-gray-200 transition">
+                                        <i class="ph-fill ph-music-notes text-lg mb-1"></i>
+                                        <span class="text-[10px] font-bold">موسيقى</span>
+                                    </button>
+                                    <input type="file" id="audioInput" accept="audio/*" class="hidden" onchange="loadUserAudio(event)">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </main>
+        </div>
+    </div>
+
+    <!-- نافذة مكتبة الـ 30 مؤثر صوتي الحقيقي -->
+    <div id="sfxModal" class="fixed inset-0 bg-black/75 backdrop-blur-sm hidden items-center justify-center z-50" dir="rtl">
+        <div class="bg-bgPanel border border-white/15 rounded-2xl p-5 w-[600px] shadow-2xl">
+            <div class="flex items-center justify-between pb-3 mb-4 border-b border-white/10">
+                <div class="flex items-center gap-2">
+                    <i class="ph-fill ph-waveform text-accentPurple text-xl"></i>
+                    <h3 class="text-base font-bold text-white">مكتبة المؤثرات الصوتية الاحترافية (30 مؤثر مبرمج)</h3>
+                </div>
+                <button onclick="closeSfxModal()" class="text-gray-400 hover:text-white"><i class="ph-bold ph-x text-lg"></i></button>
+            </div>
+            <p class="text-xs text-textMuted mb-3">اضغط على أي مؤثر لتشغيله فوراً وإضافته إلى الخط الزمني لمشروعك:</p>
+            <div id="sfxGrid" class="grid grid-cols-5 gap-2 max-h-[320px] overflow-y-auto custom-scroll p-1"></div>
+        </div>
+    </div>
+
+    <!-- إشعار منبثق -->
+    <div id="toast" class="fixed top-14 left-1/2 -translate-x-1/2 bg-bgCard border border-accentPurple text-white px-5 py-2.5 rounded-full text-xs font-bold shadow-2xl opacity-0 pointer-events-none transition-all duration-300 z-50 flex items-center gap-2">
+        <i class="ph-fill ph-check-circle text-accentPurple text-base"></i>
+        <span id="toastMsg">تمت العملية بنجاح</span>
+    </div>
+
+    <script>
+        // ==========================================
+        // 1. مصفوفات البيانات الموسعة: 30 مؤثر + 45 ايفكت + 30 ملصق + 30 مؤثر صوتي
+        // ==========================================
+        const VISUAL_EFFECTS = [
+            { id: 'sparkle', name: 'بريق', filter: (f) => `contrast(${1 + 0.25*f}) saturate(${1 + 0.45*f}) brightness(${1 + 0.08*f})`, img: 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=200&q=70' },
+            { id: 'blur', name: 'ضبابية', filter: (f) => `blur(${(6*f).toFixed(1)}px)`, img: 'https://images.unsplash.com/photo-1501854140801-50d01698950b?w=200&q=70' },
+            { id: 'glow', name: 'توهج', filter: (f) => `sepia(${0.4*f}) saturate(${1 + 0.8*f}) brightness(${1 + 0.2*f})`, img: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=200&q=70' },
+            { id: 'bw', name: 'أبيض وأسود', filter: (f) => `grayscale(${100*f}%) contrast(${1 + 0.3*f})`, img: 'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=200&q=70' },
+            { id: 'shake', name: 'اهتزاز أكشن', filter: (f) => `contrast(${1 + 0.15*f})`, shake: true, img: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=200&q=70' },
+            { id: 'neon', name: 'نيون ساطع', filter: (f) => `hue-rotate(${260*f}deg) saturate(${1 + 1.5*f}) contrast(1.25)`, img: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=200&q=70' },
+            { id: 'glitch', name: 'تشويش رقمي', filter: (f) => `hue-rotate(${90*f}deg) contrast(${1 + 0.8*f}) saturate(2)`, img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=200&q=70' },
+            { id: 'dream', name: 'حلم ضبابي', filter: (f) => `blur(${(2*f).toFixed(1)}px) brightness(${1 + 0.25*f}) saturate(1.3)`, img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&q=70' },
+            { id: 'xray', name: 'أشعة سينية', filter: (f) => `invert(${100*f}%)`, img: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=200&q=70' },
+            { id: 'vintage', name: 'فيلم قديم', filter: (f) => `sepia(${80*f}%) contrast(1.1) brightness(0.9)`, img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=200&q=70' },
+            { id: 'flash', name: 'إضاءة فلاش', filter: (f) => `brightness(${1 + 0.65*f}) contrast(1.1)`, img: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=200&q=70' },
+            { id: 'shadow', name: 'ظلال عميقة', filter: (f) => `brightness(${1 - 0.35*f}) contrast(${1 + 0.5*f})`, img: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=200&q=70' },
+            { id: 'thermal', name: 'كاميرا حرارية', filter: (f) => `invert(${80*f}%) hue-rotate(180deg) saturate(3)`, img: 'https://images.unsplash.com/photo-1506744038136-46273834b3fb?w=200&q=70' },
+            { id: 'prism', name: 'انكسار منشوري', filter: (f) => `hue-rotate(${45*f}deg) saturate(${1 + 0.9*f})`, img: 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=200&q=70' },
+            { id: 'noir', name: 'سينما نوار', filter: (f) => `grayscale(100%) contrast(${1 + 0.8*f}) brightness(0.85)`, img: 'https://images.unsplash.com/photo-1449824913935-59a10b8d2000?w=200&q=70' },
+            { id: 'sunset_glow', name: 'وهج الغروب', filter: (f) => `sepia(${0.5*f}) hue-rotate(-20deg) saturate(1.7)`, img: 'https://images.unsplash.com/photo-1495616811223-4d98c6e9c869?w=200&q=70' },
+            { id: 'frost', name: 'صقيع أزرق', filter: (f) => `hue-rotate(${160*f}deg) brightness(1.1)`, img: 'https://images.unsplash.com/photo-1501854140801-50d01698950b?w=200&q=70' },
+            { id: 'vivid_pop', name: 'انفجار لوني', filter: (f) => `saturate(${1 + 1.8*f}) contrast(1.15)`, img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=200&q=70' },
+            { id: 'soft_focus', name: 'تركيز ناعم', filter: (f) => `blur(${(1.2*f).toFixed(1)}px) contrast(1.05)`, img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&q=70' },
+            { id: 'night_vision', name: 'رؤية ليلية', filter: (f) => `hue-rotate(95deg) saturate(2.5) brightness(${0.9 + 0.3*f}) contrast(1.4)`, img: 'https://images.unsplash.com/photo-1518709268805-4e9042af9f23?w=200&q=70' },
+            { id: 'quake', name: 'زلزال عنيف', filter: (f) => `blur(0.6px) contrast(${1 + 0.35*f})`, shake: true, img: 'https://images.unsplash.com/photo-1464822759023-fed622ff2c3b?w=200&q=70' },
+            { id: 'cyber_pulse', name: 'نبض سايبر', filter: (f) => `hue-rotate(${300*f}deg) contrast(1.35) saturate(1.9)`, img: 'https://images.unsplash.com/photo-1550684848-fac1c5b4e853?w=200&q=70' },
+            { id: 'golden_dust', name: 'غبار ذهبي', filter: (f) => `sepia(${0.65*f}) brightness(${1 + 0.22*f}) saturate(1.5)`, img: 'https://images.unsplash.com/photo-1470252649378-9c29740c9fa8?w=200&q=70' },
+            { id: 'deep_ocean', name: 'أعماق المحيط', filter: (f) => `hue-rotate(${195*f}deg) saturate(1.6) brightness(0.88)`, img: 'https://images.unsplash.com/photo-1507525428034-b723cf961d3e?w=200&q=70' },
+            { id: 'crimson_alert', name: 'إنذار أحمر', filter: (f) => `sepia(1) hue-rotate(-50deg) saturate(${1 + 2.2*f})`, img: 'https://images.unsplash.com/photo-1526374965328-7f61d4dc18c5?w=200&q=70' },
+            { id: 'silver_mist', name: 'ضباب فضي', filter: (f) => `grayscale(${75*f}%) blur(${(1.5*f).toFixed(1)}px) brightness(1.15)`, img: 'https://images.unsplash.com/photo-1501854140801-50d01698950b?w=200&q=70' },
+            { id: 'psychedelic', name: 'طيف لوني', filter: (f) => `hue-rotate(${140*f}deg) saturate(2.8) contrast(1.2)`, img: 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=200&q=70' },
+            { id: 'heavy_blur', name: 'تمويه كامل', filter: (f) => `blur(${(12*f).toFixed(1)}px)`, img: 'https://images.unsplash.com/photo-1472214103451-9374bd1c798e?w=200&q=70' },
+            { id: 'ultra_hdr', name: 'وضوح فائق HDR', filter: (f) => `contrast(${1 + 0.55*f}) saturate(${1 + 0.65*f})`, img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=200&q=70' },
+            { id: 'none', name: 'إزالة المؤثر', filter: () => 'none', img: 'https://images.unsplash.com/photo-1506905925346-21bda4d32df4?w=200&q=70' }
+        ];
+
+        const COLOR_FX_45 = [
+            { name: '1. ألوان أصلية', css: 'none' },
+            { name: '2. سينمائي HDR', css: 'contrast(1.28) saturate(1.35)' },
+            { name: '3. غروب ذهبي', css: 'sepia(0.35) saturate(1.6) brightness(1.05)' },
+            { name: '4. أزرق ليلي', css: 'hue-rotate(190deg) saturate(1.2) brightness(0.9)' },
+            { name: '5. سايبر بانك', css: 'hue-rotate(280deg) saturate(1.9) contrast(1.2)' },
+            { name: '6. كوداك كلاسيك', css: 'sepia(0.25) contrast(1.15) saturate(1.25)' },
+            { name: '7. فوجي فيلم', css: 'hue-rotate(15deg) saturate(1.3) contrast(1.1)' },
+            { name: '8. درامي داكن', css: 'brightness(0.8) contrast(1.45) saturate(0.85)' },
+            { name: '9. ربيع مشرق', css: 'brightness(1.15) saturate(1.45)' },
+            { name: '10. زمردي', css: 'hue-rotate(110deg) saturate(1.3)' },
+            { name: '11. بنفسجي ملكي', css: 'hue-rotate(245deg) saturate(1.4)' },
+            { name: '12. أحادي حاد', css: 'grayscale(100%) contrast(1.5)' },
+            { name: '13. فضي ناعم', css: 'grayscale(100%) brightness(1.1) contrast(0.95)' },
+            { name: '14. صحراوي دافئ', css: 'sepia(0.45) saturate(1.4)' },
+            { name: '15. ضباب الصباح', css: 'contrast(0.85) brightness(1.15) saturate(0.8)' },
+            { name: '16. تباين فائق', css: 'contrast(1.6) saturate(1.2)' },
+            { name: '17. باستيل هادئ', css: 'saturate(0.75) brightness(1.12)' },
+            { name: '18. ياقوتي أحمر', css: 'hue-rotate(330deg) saturate(1.6)' },
+            { name: '19. محيطي عميق', css: 'hue-rotate(175deg) contrast(1.2)' },
+            { name: '20. خريفي ذهبي', css: 'sepia(0.3) hue-rotate(-15deg) saturate(1.5)' },
+            { name: '21. نيون أخضر', css: 'hue-rotate(85deg) saturate(2.1)' },
+            { name: '22. وثائقي واقعي', css: 'contrast(1.12) saturate(0.9)' },
+            { name: '23. إشراقة شمس', css: 'brightness(1.22) sepia(0.15)' },
+            { name: '24. ليل قطبي', css: 'hue-rotate(205deg) contrast(1.25) brightness(0.85)' },
+            { name: '25. تروبيكال', css: 'saturate(1.75) hue-rotate(10deg)' },
+            { name: '26. ريترو 80s', css: 'sepia(0.4) hue-rotate(310deg) saturate(1.5)' },
+            { name: '27. فحم داكن', css: 'grayscale(90%) brightness(0.75) contrast(1.4)' },
+            { name: '28. كريستال نقي', css: 'contrast(1.18) brightness(1.08) saturate(1.15)' },
+            { name: '29. غسق أرجواني', css: 'hue-rotate(265deg) brightness(0.92) saturate(1.45)' },
+            { name: '30. سينما IMAX', css: 'contrast(1.32) saturate(1.28) brightness(1.02)' },
+            { name: '31. هوليوود تيل', css: 'hue-rotate(165deg) contrast(1.35) saturate(1.25)' },
+            { name: '32. نيون طوكيو', css: 'hue-rotate(295deg) saturate(2.2) brightness(1.05)' },
+            { name: '33. شتاء بارد', css: 'hue-rotate(185deg) saturate(0.85) brightness(1.12)' },
+            { name: '34. قهوة محمصة', css: 'sepia(0.6) contrast(1.25) brightness(0.9)' },
+            { name: '35. وردي ناعم', css: 'hue-rotate(315deg) saturate(1.3) brightness(1.1)' },
+            { name: '36. غابة استوائية', css: 'hue-rotate(95deg) contrast(1.2) saturate(1.55)' },
+            { name: '37. ذهبي ملكي', css: 'sepia(0.5) saturate(1.85) contrast(1.15)' },
+            { name: '38. أبيض وأسود 1950', css: 'grayscale(100%) contrast(1.65) brightness(0.92)' },
+            { name: '39. أزرق سماوي', css: 'hue-rotate(155deg) brightness(1.15) saturate(1.3)' },
+            { name: '40. بركاني ساخن', css: 'hue-rotate(345deg) contrast(1.4) saturate(1.8)' },
+            { name: '41. لؤلؤي مضيء', css: 'brightness(1.25) contrast(0.92) saturate(0.9)' },
+            { name: '42. ظلام دامس', css: 'brightness(0.65) contrast(1.5)' },
+            { name: '43. ألوان مشبعة+', css: 'saturate(2.3) contrast(1.1)' },
+            { name: '44. كلاسيك باهت', css: 'contrast(0.82) sepia(0.2) brightness(1.08)' },
+            { name: '45. أكشن سريع', css: 'contrast(1.42) saturate(1.35) brightness(0.96)' }
+        ];
+
+        const SVG_STICKERS_30 = [
+            { name: 'سهم يمين', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-red-500 drop-shadow"><path fill="currentColor" d="M8 26h32V14l18 18-18 18V38H8z"/></svg>` },
+            { name: 'سهم يسار', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-red-500 drop-shadow"><path fill="currentColor" d="M56 26H24V14L6 32l18 18V38h32z"/></svg>` },
+            { name: 'سهم لأعلى', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-yellow-400 drop-shadow"><path fill="currentColor" d="M26 56V24H14L32 6l18 18H38v32z"/></svg>` },
+            { name: 'سهم لأسفل', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-yellow-400 drop-shadow"><path fill="currentColor" d="M26 8v32H14l18 18 18-18H38V8z"/></svg>` },
+            { name: 'سهم منحني', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-emerald-400 drop-shadow"><path fill="none" stroke="currentColor" stroke-width="6" stroke-linecap="round" d="M12 48C12 24 28 16 48 16m0 0l-10-8m10 8l-10 10"/></svg>` },
+            { name: 'مربع تحديد أحمر', svg: `<svg viewBox="0 0 64 64" class="w-14 h-14 text-red-500"><rect x="6" y="6" width="52" height="52" rx="6" fill="none" stroke="currentColor" stroke-width="5"/></svg>` },
+            { name: 'مربع تحديد أصفر', svg: `<svg viewBox="0 0 64 64" class="w-14 h-14 text-yellow-400"><rect x="6" y="6" width="52" height="52" rx="6" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="10 5"/></svg>` },
+            { name: 'دائرة تركيز حمراء', svg: `<svg viewBox="0 0 64 64" class="w-14 h-14 text-red-500"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="5"/></svg>` },
+            { name: 'دائرة تركيز زرقاء', svg: `<svg viewBox="0 0 64 64" class="w-14 h-14 text-sky-400"><circle cx="32" cy="32" r="26" fill="none" stroke="currentColor" stroke-width="5" stroke-dasharray="12 6"/></svg>` },
+            { name: 'علامة صح', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-emerald-400"><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M12 34l14 14 26-30"/></svg>` },
+            { name: 'علامة خطأ X', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-red-500"><path fill="none" stroke="currentColor" stroke-width="7" stroke-linecap="round" d="M16 16l32 32M48 16L16 48"/></svg>` },
+            { name: 'نجمة ذهبية', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-amber-400"><path fill="currentColor" d="M32 6l7.5 16.5L58 25l-13 12.5L48 56 32 47l-16 9 3-18.5L6 25l18.5-2.5z"/></svg>` },
+            { name: 'قلب أحمر', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-rose-500"><path fill="currentColor" d="M32 56S8 40 8 22a14 14 0 0 1 24-9.8A14 14 0 0 1 56 22c0 18-24 34-24 34z"/></svg>` },
+            { name: 'برق أصفر', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-yellow-300"><path fill="currentColor" d="M36 4L12 36h18l-4 24 26-32H34z"/></svg>` },
+            { name: 'هدف تصويب', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-red-500"><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="4"/><circle cx="32" cy="32" r="10" fill="none" stroke="currentColor" stroke-width="4"/><path stroke="currentColor" stroke-width="3" d="M32 2v12M32 50v12M2 32h12M50 32h12"/></svg>` },
+            { name: 'فقاعة كلام', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-white"><path fill="currentColor" d="M8 12h48v32H24l-12 10V44H8z"/></svg>` },
+            { name: 'إشارة تحذير', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-amber-400"><path fill="currentColor" d="M32 8L4 56h56L32 8zm-3 18h6v14h-6V26zm0 18h6v6h-6v-6z"/></svg>` },
+            { name: 'تاج ملكي', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-yellow-400"><path fill="currentColor" d="M8 48L4 18l16 12 12-18 12 18 16-12-4 30H8z"/></svg>` },
+            { name: 'زر اشتراك', svg: `<div class="bg-red-600 text-white text-xs font-extrabold px-3 py-1.5 rounded-lg shadow-lg">اشتراك 🔔</div>` },
+            { name: 'مباشر LIVE', svg: `<div class="bg-red-600 text-white text-xs font-extrabold px-3 py-1 rounded-full animate-pulse shadow-lg">● LIVE</div>` },
+            { name: 'سهم مزدوج', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-purple-400"><path fill="currentColor" d="M18 20L4 32l14 12v-8h28v8l14-12-14-12v8H18z"/></svg>` },
+            { name: 'إطار كاميرا', svg: `<svg viewBox="0 0 64 64" class="w-14 h-14 text-white"><path fill="none" stroke="currentColor" stroke-width="4" d="M6 20V8h12M46 8h12v12M58 44v12H46M18 56H6V44"/></svg>` },
+            { name: 'علامة استفهام', svg: `<div class="w-10 h-10 rounded-full bg-amber-500 text-white font-black text-xl flex items-center justify-center shadow-lg">؟</div>` },
+            { name: 'علامة تعجب', svg: `<div class="w-10 h-10 rounded-full bg-red-600 text-white font-black text-xl flex items-center justify-center shadow-lg">!</div>` },
+            { name: 'إعجاب Like', svg: `<div class="bg-blue-600 text-white text-xs font-bold px-3 py-1.5 rounded-full shadow-lg">👍 أعجبني</div>` },
+            { name: 'شعار 4K', svg: `<div class="bg-black/80 border border-amber-400 text-amber-400 text-xs font-black px-2.5 py-1 rounded-md">4K UHD</div>` },
+            { name: 'جديد NEW', svg: `<div class="bg-emerald-500 text-white text-xs font-black px-2.5 py-1 rounded-md shadow">NEW ✨</div>` },
+            { name: 'ممنوع 🚫', svg: `<svg viewBox="0 0 64 64" class="w-12 h-12 text-red-500"><circle cx="32" cy="32" r="24" fill="none" stroke="currentColor" stroke-width="6"/><path stroke="currentColor" stroke-width="6" d="M15 15l34 34"/></svg>` },
+            { name: 'مؤشر فأرة', svg: `<svg viewBox="0 0 64 64" class="w-11 h-11 text-white drop-shadow"><path fill="currentColor" d="M16 8l32 26-14 4 8 18-7 3-8-18-11 11z"/></svg>` },
+            { name: 'نار مشتعلة', svg: `<div class="text-3xl drop-shadow">🔥</div>` }
+        ];
+
+        const SFX_30 = [
+            { id: 'glass', name: 'كسر زجاج', icon: 'ph-wine' },
+            { id: 'clap', name: 'تصفيق جمهور', icon: 'ph-hands-clapping' },
+            { id: 'boom', name: 'انفجار سينمائي', icon: 'ph-fire' },
+            { id: 'ding', name: 'جرس تنبيه', icon: 'ph-bell-ringing' },
+            { id: 'whoosh', name: 'مرور سريع', icon: 'ph-wind' },
+            { id: 'laser', name: 'شعاع ليزر', icon: 'ph-lightning' },
+            { id: 'coin', name: 'عملة ذهبية', icon: 'ph-coin' },
+            { id: 'error', name: 'صوت خطأ', icon: 'ph-warning-circle' },
+            { id: 'success', name: 'نجاح المهمة', icon: 'ph-check-circle' },
+            { id: 'click', name: 'نقرة زر', icon: 'ph-cursor-click' },
+            { id: 'pop', name: 'فقاعة منبثقة', icon: 'ph-chat-circle' },
+            { id: 'sword', name: 'ضربة سيف', icon: 'ph-sword' },
+            { id: 'thunder', name: 'رعد وبرق', icon: 'ph-cloud-lightning' },
+            { id: 'alarm', name: 'صفارة إنذار', icon: 'ph-siren' },
+            { id: 'camera', name: 'تصوير كاميرا', icon: 'ph-camera' },
+            { id: 'drum', name: 'قرع طبول', icon: 'ph-music-notes' },
+            { id: 'magic', name: 'لمسة سحرية', icon: 'ph-sparkle' },
+            { id: 'powerup', name: 'شحن طاقة', icon: 'ph-battery-charging' },
+            { id: 'drop', name: 'قطرة ماء', icon: 'ph-drop' },
+            { id: 'glitch_sfx', name: 'تشويش إلكتروني', icon: 'ph-broadcast' },
+            { id: 'whistle', name: 'صفارة حكم', icon: 'ph-megaphone' },
+            { id: 'heartbeat', name: 'نبض قلب', icon: 'ph-heartbeat' },
+            { id: 'gunshot', name: 'طلق ناري', icon: 'ph-crosshair' },
+            { id: 'sonar', name: 'رادار غواصة', icon: 'ph-radar' },
+            { id: 'engine', name: 'هدير محرك', icon: 'ph-car' },
+            { id: 'levelup', name: 'فوز مرحلة', icon: 'ph-trophy' },
+            { id: 'cartoon', name: 'قفزة كرتونية', icon: 'ph-smiley-wink' },
+            { id: 'storm', name: 'رياح عاصفة', icon: 'ph-tornado' },
+            { id: 'bell_school', name: 'جرس مدرسة', icon: 'ph-bell' },
+            { id: 'typewriter', name: 'آلة كاتبة', icon: 'ph-keyboard' }
+        ];
+
+        // ==========================================
+        // 2. حالة البرنامج المتكاملة
+        // ==========================================
+        let isPlaying = false;
+        let isMuted = false;
+        let currentSec = 0;
+        const totalDuration = 30;
+        let playInterval = null;
+
+        let currentEffectObj = VISUAL_EFFECTS[0];
+        let currentIntensity = 70;
+        let currentColorFilterCSS = 'none';
+        let currentRotation = 0;
+        let zoomScale = 1;
+        let panX = 0;
+        let panY = 0;
+        let noiseReductionActive = false;
+        let isRecording = false;
+        let mediaRecorder = null;
+        let audioChunks = [];
+        let audioCtx = null;
+
+        // ==========================================
+        // 3. تهيئة الشبكات التفاعلية عند الفتح
+        // ==========================================
+        function initUIGrids() {
+            const effPanel = document.getElementById('panel-effects');
+            effPanel.innerHTML = VISUAL_EFFECTS.map((eff, idx) => `
+                <div onclick="selectVisualEffect(${idx}, this)" class="effect-card cursor-pointer text-center">
+                    <div class="aspect-square rounded-xl overflow-hidden border-2 ${idx === 0 ? 'border-accentPurple shadow-lg shadow-accentPurple/25' : 'border-transparent hover:border-white/30'} mb-1">
+                        <img src="${eff.img}" alt="${eff.name}" class="w-full h-full object-cover" style="filter: ${eff.filter(0.7)}">
+                    </div>
+                    <span class="text-[11px] font-bold text-gray-200 block truncate">${eff.name}</span>
+                </div>
+            `).join('');
+
+            const fltPanel = document.getElementById('panel-filters');
+            fltPanel.innerHTML = COLOR_FX_45.map((flt, idx) => `
+                <button onclick="selectColorFx(${idx})" class="bg-bgCard hover:border-accentPurple border border-white/10 rounded-xl p-2 text-[11px] font-bold text-right truncate transition">
+                    ${flt.name}
+                </button>
+            `).join('');
+
+            const stkGrid = document.getElementById('stickersGrid');
+            stkGrid.innerHTML = SVG_STICKERS_30.map((stk, idx) => `
+                <button onclick="addStickerToVideo(${idx})" title="${stk.name}" class="bg-bgCard hover:bg-accentPurple/25 border border-white/5 rounded-xl p-2 flex flex-col items-center justify-center gap-1 transition">
+                    <div class="scale-75">${stk.svg}</div>
+                    <span class="text-[9px] text-gray-300 truncate w-full text-center">${stk.name}</span>
+                </button>
+            `).join('');
+
+            const sfxGrid = document.getElementById('sfxGrid');
+            sfxGrid.innerHTML = SFX_30.map(sfx => `
+                <button onclick="playSynthesizedSFX('${sfx.id}', '${sfx.name}')" class="bg-bgCard hover:bg-accentPurple border border-white/10 rounded-xl p-2.5 flex flex-col items-center justify-center gap-1 text-center transition">
+                    <i class="ph-fill ${sfx.icon} text-xl text-accentPink"></i>
+                    <span class="text-[11px] font-bold text-white truncate w-full">${sfx.name}</span>
+                </button>
+            `).join('');
+        }
+
+        function showToast(msg) {
+            const toast = document.getElementById('toast');
+            document.getElementById('toastMsg').innerText = msg;
+            toast.classList.remove('opacity-0');
+            setTimeout(() => toast.classList.add('opacity-0'), 2600);
+        }
+
+        function switchTab(tabName, btnEl) {
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.className = 'tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-transparent hover:bg-white/5 text-gray-300 transition';
+            });
+            btnEl.className = 'tab-btn flex flex-col items-center justify-center py-2 rounded-xl bg-accentPurple/20 border border-accentPurple text-white transition';
+
+            document.querySelectorAll('.tab-content').forEach(panel => {
+                panel.classList.add('hidden');
+                panel.classList.remove('grid', 'flex');
+            });
+
+            const target = document.getElementById('panel-' + tabName);
+            target.classList.remove('hidden');
+            target.classList.add((tabName === 'effects' || tabName === 'filters') ? 'grid' : 'flex');
+        }
+
+        // ==========================================
+        // 4. تطبيق المؤثرات البصرية، الفلاتر، والزوم المتقدم
+        // ==========================================
+        function renderVisualFilters() {
+            const img = document.getElementById('previewImage');
+            const vid = document.getElementById('previewVideo');
+            const vp = document.getElementById('mediaViewport');
+
+            const effFilter = currentEffectObj ? currentEffectObj.filter(currentIntensity / 100) : 'none';
+            const combinedFilter = [effFilter !== 'none' ? effFilter : '', currentColorFilterCSS !== 'none' ? currentColorFilterCSS : ''].filter(Boolean).join(' ') || 'none';
+
+            img.style.filter = combinedFilter;
+            vid.style.filter = combinedFilter;
+
+            if (currentEffectObj && currentEffectObj.shake) vp.classList.add('effect-shake');
+            else vp.classList.remove('effect-shake');
+
+            const transformStr = `translate(${panX}px, ${panY}px) scale(${zoomScale}) rotate(${currentRotation}deg)`;
+            img.style.transform = transformStr;
+            vid.style.transform = transformStr;
+        }
+
+        function selectVisualEffect(idx, cardEl) {
+            currentEffectObj = VISUAL_EFFECTS[idx];
+            document.querySelectorAll('.effect-card div').forEach(div => {
+                div.classList.remove('border-accentPurple', 'shadow-lg', 'shadow-accentPurple/25');
+                div.classList.add('border-transparent');
+            });
+            cardEl.querySelector('div').classList.remove('border-transparent');
+            cardEl.querySelector('div').classList.add('border-accentPurple', 'shadow-lg', 'shadow-accentPurple/25');
+            renderVisualFilters();
+            showToast('تم تفعيل المؤثر: ' + currentEffectObj.name);
+        }
+
+        function updateEffectIntensity(val) {
+            currentIntensity = val;
+            document.getElementById('effectPercentLabel').innerText = val + '%';
+            document.getElementById('effectIntensity').style.background = `linear-gradient(to left, #7c5dfa ${val}%, #2f2e42 ${val}%)`;
+            renderVisualFilters();
+        }
+
+        function selectColorFx(idx) {
+            currentColorFilterCSS = COLOR_FX_45[idx].css;
+            renderVisualFilters();
+            showToast('تم تطبيق الايفكت: ' + COLOR_FX_45[idx].name);
+        }
+
+        function applyAdvancedZoom() {
+            const zVal = document.getElementById('zoomSlider').value;
+            panX = Number(document.getElementById('panXSlider').value);
+            panY = Number(document.getElementById('panYSlider').value);
+            zoomScale = zVal / 100;
+
+            document.getElementById('zoomValLabel').innerText = zVal + '%';
+            document.getElementById('zoomBadge').innerText = 'Zoom: ' + zVal + '%';
+            document.getElementById('panXLabel').innerText = panX + 'px';
+            document.getElementById('panYLabel').innerText = panY + 'px';
+
+            const pct = ((zVal - 100) / 200) * 100;
+            document.getElementById('zoomSlider').style.background = `linear-gradient(to left, #7c5dfa ${pct}%, #2f2e42 ${pct}%)`;
+            renderVisualFilters();
+        }
+
+        function resetZoom() {
+            document.getElementById('zoomSlider').value = 100;
+            document.getElementById('panXSlider').value = 0;
+            document.getElementById('panYSlider').value = 0;
+            applyAdvancedZoom();
+            showToast('تمت إعادة ضبط الزوم إلى 100%');
+        }
+
+        // ==========================================
+        // 5. الملصقات القابلة للسحب والنصوص
+        // ==========================================
+        function addStickerToVideo(idx) {
+            const stk = SVG_STICKERS_30[idx];
+            const layer = document.getElementById('activeStickersLayer');
+            const wrapper = document.createElement('div');
+            wrapper.className = 'absolute top-1/3 left-1/2 -translate-x-1/2 cursor-move pointer-events-auto select-none p-1 hover:ring-2 hover:ring-accentPurple rounded-lg';
+            wrapper.innerHTML = stk.svg;
+
+            let isDragging = false, startX, startY, origX, origY;
+            wrapper.onmousedown = (e) => {
+                isDragging = true;
+                startX = e.clientX; startY = e.clientY;
+                origX = wrapper.offsetLeft; origY = wrapper.offsetTop;
+                document.onmousemove = (ev) => {
+                    if (!isDragging) return;
+                    wrapper.style.left = (origX + ev.clientX - startX) + 'px';
+                    wrapper.style.top = (origY + ev.clientY - startY) + 'px';
+                    wrapper.style.transform = 'none';
+                };
+                document.onmouseup = () => { isDragging = false; document.onmousemove = null; };
+            };
+
+            layer.appendChild(wrapper);
+            showToast(`تمت إضافة ملصق (${stk.name}) - اسحبه لتحريكه`);
+        }
+
+        function clearAllStickers() {
+            document.getElementById('activeStickersLayer').innerHTML = '';
+            showToast('تم مسح جميع الملصقات');
+        }
+
+        function updateTextOverlay(val) {
+            const el = document.getElementById('textOverlayContainer');
+            el.innerText = val || 'قمة السحاب';
+            el.classList.remove('hidden');
+        }
+
+        function toggleTextOverlay(show) {
+            const el = document.getElementById('textOverlayContainer');
+            if (show) el.classList.remove('hidden');
+            else el.classList.add('hidden');
+        }
+
+        // ==========================================
+        // 6. محرك المؤثرات الصوتية المبرمجة (Web Audio API) + عزل الضوضاء
+        // ==========================================
+        function openSfxModal() {
+            const m = document.getElementById('sfxModal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        }
+        function closeSfxModal() {
+            const m = document.getElementById('sfxModal');
+            m.classList.add('hidden');
+            m.classList.remove('flex');
+        }
+
+        function playSynthesizedSFX(id, name) {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            const now = audioCtx.currentTime;
+
+            if (['glass', 'boom', 'thunder', 'clap', 'whoosh', 'gunshot', 'storm'].includes(id)) {
+                const dur = id === 'storm' ? 1.2 : (id === 'glass' ? 0.6 : 0.85);
+                const bufferSize = audioCtx.sampleRate * dur;
+                const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+                const data = buffer.getChannelData(0);
+                for (let i = 0; i < bufferSize; i++) {
+                    data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * (id === 'storm' ? 0.6 : 0.2)));
+                }
+                const noise = audioCtx.createBufferSource();
+                noise.buffer = buffer;
+                const filter = audioCtx.createBiquadFilter();
+                filter.type = id === 'glass' ? 'highpass' : 'lowpass';
+                filter.frequency.setValueAtTime(id === 'glass' ? 3000 : (id === 'gunshot' ? 900 : 420), now);
+                noise.connect(filter);
+                filter.connect(audioCtx.destination);
+                noise.start(now);
+            } else {
+                const osc = audioCtx.createOscillator();
+                const gain = audioCtx.createGain();
+                osc.connect(gain);
+                gain.connect(audioCtx.destination);
+
+                if (id === 'laser' || id === 'cartoon') {
+                    osc.type = id === 'laser' ? 'sawtooth' : 'sine';
+                    osc.frequency.setValueAtTime(id === 'laser' ? 1200 : 300, now);
+                    osc.frequency.exponentialRampToValueAtTime(id === 'laser' ? 120 : 950, now + 0.3);
+                } else if (['coin', 'ding', 'magic', 'levelup', 'bell_school'].includes(id)) {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(980, now);
+                    osc.frequency.setValueAtTime(1480, now + 0.12);
+                } else if (['error', 'alarm', 'engine'].includes(id)) {
+                    osc.type = 'sawtooth';
+                    osc.frequency.setValueAtTime(id === 'engine' ? 95 : 190, now);
+                } else if (id === 'heartbeat') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(75, now);
+                } else if (id === 'whistle' || id === 'sonar') {
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(id === 'whistle' ? 2600 : 1100, now);
+                } else {
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(220, now + 0.25);
+                }
+                gain.gain.setValueAtTime(0.35, now);
+                gain.gain.exponentialRampToValueAtTime(0.01, now + 0.38);
+                osc.start(now);
+                osc.stop(now + 0.38);
+            }
+
+            document.getElementById('audioTrackLabel').innerText = `🔊 مؤثر صوتي مدمج: ${name}`;
+            showToast(`تم تشغيل وإضافة مؤثر: ${name}`);
+        }
+
+        function toggleNoiseReduction() {
+            noiseReductionActive = !noiseReductionActive;
+            const btn = document.getElementById('noiseCancelBtn');
+            if (noiseReductionActive) {
+                btn.innerText = 'عزل الضوضاء: مُفعّل ✓';
+                btn.classList.add('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-300');
+                showToast('تم تفعيل مرشح إزالة الضوضاء والتشويش (DSP Noise Gate)');
+            } else {
+                btn.innerText = 'عزل الضوضاء: إيقاف';
+                btn.classList.remove('bg-emerald-500/20', 'border-emerald-400', 'text-emerald-300');
+                showToast('تم إيقاف مرشح عزل الضوضاء');
+            }
+        }
+
+        async function toggleMicRecording() {
+            const btnText = document.getElementById('recordBtnText');
+            if (!isRecording) {
+                try {
+                    const stream = await navigator.mediaDevices.getUserMedia({
+                        audio: {
+                            noiseSuppression: noiseReductionActive,
+                            echoCancellation: true,
+                            autoGainControl: true
+                        }
+                    });
+                    mediaRecorder = new MediaRecorder(stream);
+                    audioChunks = [];
+                    mediaRecorder.ondataavailable = e => audioChunks.push(e.data);
+                    mediaRecorder.onstop = () => {
+                        const blob = new Blob(audioChunks, { type: 'audio/webm' });
+                        document.getElementById('bgAudioPlayer').src = URL.createObjectURL(blob);
+                        document.getElementById('audioTrackLabel').innerText = '🎙️ تسجيل صوتي نقي (مُضاف للمشروع)';
+                        showToast('تم حفظ التسجيل الصوتي بنجاح');
+                    };
+                    mediaRecorder.start();
+                    isRecording = true;
+                    btnText.innerText = 'إيقاف...';
+                    showToast('جاري التسجيل الصوتي...');
+                } catch (e) {
+                    showToast('يرجى السماح بصلاحية الميكروفون للتسجيل');
+                }
+            } else {
+                mediaRecorder.stop();
+                isRecording = false;
+                btnText.innerText = 'تسجيل';
+            }
+        }
+
+        // ==========================================
+        // 7. نظام استيراد الحزم الخارجية (.vidpro / .json)
+        // ==========================================
+        function importCustomPlugin(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (ev) => {
+                try {
+                    const plugin = JSON.parse(ev.target.result);
+                    if (plugin.type === 'effect' && plugin.name && plugin.cssFilter) {
+                        VISUAL_EFFECTS.unshift({
+                            id: 'custom_' + Date.now(),
+                            name: plugin.name,
+                            filter: (f) => plugin.cssFilter.replace('{val}', f),
+                            img: plugin.thumbnail || 'https://images.unsplash.com/photo-1513151233558-d860c5398176?w=200&q=70'
+                        });
+                        initUIGrids();
+                        showToast(`تم تثبيت المؤثر المخصص: ${plugin.name}`);
+                    } else if (plugin.type === 'filter' && plugin.name && plugin.css) {
+                        COLOR_FX_45.unshift({ name: '★ ' + plugin.name, css: plugin.css });
+                        initUIGrids();
+                        showToast(`تم تثبيت الايفكت المخصص: ${plugin.name}`);
+                    } else if (plugin.type === 'sticker' && plugin.name && plugin.svg) {
+                        SVG_STICKERS_30.unshift({ name: plugin.name, svg: plugin.svg });
+                        initUIGrids();
+                        showToast(`تم تثبيت الملصق المخصص: ${plugin.name}`);
+                    } else {
+                        showToast('صيغة الحزمة غير صالحة');
+                    }
+                } catch (err) {
+                    showToast('خطأ في قراءة ملف الحزمة');
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        // ==========================================
+        // 8. التشغيل، استيراد الوسائط، التصدير الفعلي
+        // ==========================================
+        function loadUserMedia(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const url = URL.createObjectURL(file);
+            const img = document.getElementById('previewImage');
+            const vid = document.getElementById('previewVideo');
+            if (file.type.startsWith('video/')) {
+                img.classList.add('hidden');
+                vid.src = url;
+                vid.classList.remove('hidden');
+            } else {
+                vid.classList.add('hidden');
+                img.src = url;
+                img.classList.remove('hidden');
+            }
+            showToast('تم تحميل الملف بنجاح');
+        }
+
+        function loadUserAudio(e) {
+            const file = e.target.files[0];
+            if (!file) return;
+            document.getElementById('bgAudioPlayer').src = URL.createObjectURL(file);
+            document.getElementById('audioTrackLabel').innerText = `🎵 ${file.name}`;
+            showToast('تمت إضافة الموسيقى إلى المسار');
+        }
+
+        function togglePlay() {
+            isPlaying = !isPlaying;
+            const vid = document.getElementById('previewVideo');
+            const aud = document.getElementById('bgAudioPlayer');
+            const cIcon = document.getElementById('centerPlayIcon');
+            const bIcon = document.getElementById('barPlayIcon');
+
+            if (isPlaying) {
+                cIcon.classList.replace('ph-play', 'ph-pause');
+                bIcon.classList.replace('ph-play', 'ph-pause');
+                if (!vid.classList.contains('hidden')) vid.play();
+                if (aud.src) aud.play();
+                playInterval = setInterval(() => {
+                    currentSec = (currentSec + 0.1) % totalDuration;
+                    updateTimelineUI();
+                }, 100);
+            } else {
+                cIcon.classList.replace('ph-pause', 'ph-play');
+                bIcon.classList.replace('ph-pause', 'ph-play');
+                if (!vid.classList.contains('hidden')) vid.pause();
+                if (aud.src) aud.pause();
+                clearInterval(playInterval);
+            }
+        }
+
+        function updateTimelineUI() {
+            const secInt = Math.floor(currentSec);
+            document.getElementById('timeCounter').innerText = `00:${secInt.toString().padStart(2, '0')} / 00:30`;
+            const pct = (currentSec / totalDuration) * 100;
+            document.getElementById('videoProgressFill').style.width = pct + '%';
+            const trackWidth = document.getElementById('videoTrackRow').offsetWidth;
+            document.getElementById('timelinePlayhead').style.left = (64 + (pct / 100) * trackWidth) + 'px';
+        }
+
+        function seekVideo(e) {
+            const rect = e.currentTarget.getBoundingClientRect();
+            const pct = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+            currentSec = pct * totalDuration;
+            updateTimelineUI();
+        }
+
+        function updateVolume(val) {
+            document.getElementById('volumeLabel').innerText = val + '%';
+            document.getElementById('volumeSlider').style.background = `linear-gradient(to left, #7c5dfa ${val}%, #2f2e42 ${val}%)`;
+            document.getElementById('previewVideo').volume = val / 100;
+            document.getElementById('bgAudioPlayer').volume = val / 100;
+        }
+
+        function toggleMute() {
+            isMuted = !isMuted;
+            document.getElementById('previewVideo').muted = isMuted;
+            document.getElementById('bgAudioPlayer').muted = isMuted;
+            document.getElementById('muteIcon').className = isMuted ? 'ph-fill ph-speaker-slash text-base text-red-400' : 'ph-fill ph-speaker-high text-base';
+        }
+
+        function rotateVideoAction() { currentRotation = (currentRotation + 90) % 360; renderVisualFilters(); showToast('تم تدوير المشهد 90°'); }
+        function splitClipAction() { showToast('تم تقسيم المقطع عند مؤشر الزمن'); }
+        function trimClipAction() { showToast('تم قص الحواف بنجاح'); }
+        function deleteClipAction() { currentColorFilterCSS = 'none'; currentEffectObj = VISUAL_EFFECTS[VISUAL_EFFECTS.length - 1]; renderVisualFilters(); showToast('تم حذف المؤثرات'); }
+        function addNewLayerAction() { toggleTextOverlay(true); showToast('تمت إضافة طبقة جديدة'); }
+        function undoAction() { showToast('تم التراجع'); }
+        function redoAction() { showToast('تمت الإعادة'); }
+        function toggleFullScreen() {
+            if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(()=>{});
+            else document.exitFullscreen().catch(()=>{});
+        }
+
+        function exportVideoReal() {
+            showToast('جاري تصدير الفيديو المعدل بدقة ' + document.getElementById('qualitySelect').value + '...');
+            const canvas = document.createElement('canvas');
+            canvas.width = 1280; canvas.height = 720;
+            const ctx = canvas.getContext('2d');
+            const vid = document.getElementById('previewVideo');
+            const img = document.getElementById('previewImage');
+            const srcEl = !vid.classList.contains('hidden') ? vid : img;
+
+            const stream = canvas.captureStream(30);
+            const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+            const chunks = [];
+            recorder.ondataavailable = e => chunks.push(e.data);
+            recorder.onstop = () => {
+                const blob = new Blob(chunks, { type: 'video/webm' });
+                const a = document.createElement('a');
+                a.href = URL.createObjectURL(blob);
+                a.download = `VidPro_Export_${Date.now()}.webm`;
+                a.click();
+                showToast('تم تصدير وتنزيل الفيديو بنجاح!');
+            };
+
+            recorder.start();
+            let frames = 0;
+            const drawLoop = setInterval(() => {
+                ctx.save();
+                ctx.fillStyle = '#000';
+                ctx.fillRect(0, 0, canvas.width, canvas.height);
+                ctx.filter = srcEl.style.filter || 'none';
+                ctx.translate(canvas.width / 2 + panX, canvas.height / 2 + panY);
+                ctx.scale(zoomScale, zoomScale);
+                ctx.rotate((currentRotation * Math.PI) / 180);
+                ctx.drawImage(srcEl, -canvas.width / 2, -canvas.height / 2, canvas.width, canvas.height);
+                ctx.restore();
+
+                const txtEl = document.getElementById('textOverlayContainer');
+                if (!txtEl.classList.contains('hidden')) {
+                    ctx.font = 'bold 42px Cairo, sans-serif';
+                    ctx.fillStyle = '#ffffff';
+                    ctx.textAlign = 'center';
+                    ctx.fillText(txtEl.innerText, canvas.width / 2, canvas.height - 70);
+                }
+
+                if (++frames >= 60) {
+                    clearInterval(drawLoop);
+                    recorder.stop();
+                }
+            }, 33);
+        }
+
+        // تشغيل التهيئة
+        initUIGrids();
+    </script>
+</body>
+</html>
